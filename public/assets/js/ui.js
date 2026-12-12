@@ -1,3 +1,4 @@
+import { mountGameArtwork } from './components/game-artwork.js';
 // Общие шапка и подвал: редактируются один раз для всех трёх страниц.
 export function mountLayout(activePage) {
   const navigation = [
@@ -18,11 +19,10 @@ export function mountLayout(activePage) {
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="main-navigation">
-          <ul class="navbar-nav mx-auto">
+          <ul class="navbar-nav ms-lg-auto">
             ${navigation.map(([id, href, title]) => `<li class="nav-item"><a class="nav-link ${activePage === id ? 'active' : ''}"
               ${activePage === id ? 'aria-current="page"' : ''} href="${href}">${title}</a></li>`).join('')}
           </ul>
-          <a class="companion-link" href="index.html#companion">Companion <span class="status-label">В разработке</span></a>
         </div>
       </div>
     </nav>`;
@@ -49,13 +49,16 @@ export function createGameCard(game) {
   // Структура статична, содержимое вставляем через textContent, а не HTML.
   article.innerHTML = `
     <div class="game-art"><img class="card-img-top" loading="lazy" width="640" height="360" alt="">
-      <span class="art-label">Авторская заглушка</span><span class="art-number" aria-hidden="true"></span></div>
-    <div class="card-body"><p class="game-genre"></p><h3 class="card-title"></h3>
+      <span class="art-label"></span><span class="art-number" aria-hidden="true"></span></div>
+    <div class="card-body"><p class="game-genre"></p><h3 class="card-title"></h3><p class="game-card-description"></p>
       <a class="game-detail-link">Подробнее <span aria-hidden="true">↗</span></a></div>`;
-  article.querySelector('img').src = game.image;
+  mountGameArtwork(article.querySelector('img'), article.querySelector('.art-label'), game);
   article.querySelector('.art-number').textContent = game.number;
   article.querySelector('.game-genre').textContent = game.genre;
   article.querySelector('h3').textContent = game.title;
+  const description = article.querySelector('.game-card-description');
+  description.hidden = !game.curated;
+  if (game.curated) description.textContent = game.description;
   const link = article.querySelector('a');
   link.href = `game.html?id=${encodeURIComponent(game.slug ?? game.id)}`;
   link.setAttribute('aria-label', `Подробнее об игре ${game.title}`);

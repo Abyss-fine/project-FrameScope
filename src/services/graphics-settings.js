@@ -1,9 +1,15 @@
 import { graphicsProfiles } from '../data/graphics-profiles.js';
 import { ApiError } from './validation.js';
+import { gameRequirements, legacyGameKey } from '../data/game-requirements.js';
+import { legacyPilot } from '../data/gta-legacy-pilot.js';
+import { forecastConfig } from '../config/forecast.js';
+import { hasGpuReferenceEstimates } from '../repositories/benchmarks.js';
+import { ramReferenceTests } from '../data/ram-reference-tests.js';
 
-const labels = {off:'Выключено',on:'Включено',low:'Низкое',medium:'Среднее',high:'Высокое',ultra:'Ультра',overdrive:'Path Tracing — Overdrive'};
+const labels = {off:'Выключено',on:'Включено',low:'Низкое',medium:'Среднее',high:'Высокое',ultra:'Ультра',overdrive:'Path Tracing — Overdrive',
+  [legacyPilot.preset]: legacyPilot.label};
 export function graphicsSettings(db, gameId, gpuId) {
-  const game = db.prepare('SELECT slug FROM games WHERE id=?').get(gameId);
+  const game = db.prepare('SELECT slug,identity_key FROM games WHERE id=?').get(gameId);
   if (!game) throw new ApiError(404,'GAME_NOT_FOUND','Игра не найдена.');
   const gpu = gpuId ? db.prepare('SELECT * FROM graphics_cards WHERE id=?').get(gpuId) : null;
   if (gpuId && !gpu) throw new ApiError(400,'UNKNOWN_ENTITY','Неизвестный gpuId.');
@@ -16,10 +22,22 @@ export function graphicsSettings(db, gameId, gpuId) {
   const rtCapable = rtx || /\bradeon rx [679]\d{3}\b/.test(model) || arc;
   const profile = graphicsProfiles[game.slug];
   const off = {value:'off',label:'Выключено'};
-  const presets = profile?.presets ?? db.prepare('SELECT DISTINCT graphics_preset AS preset FROM benchmarks WHERE game_id=? ORDER BY graphics_preset').all(gameId).map(row=>row.preset);
+  const presets = [...(profile?.presets ?? db.prepare('SELECT DISTINCT graphics_preset AS preset FROM benchmarks WHERE game_id=? ORDER BY graphics_preset')
+    .all(gameId).map(row=>row.preset).filter(preset=>preset!==legacyPilot.preset))];
+  for (const test of ramReferenceTests) {
+    if (test.gameKey === game.identity_key && test.gpuKey === gpu?.identity_key && !presets.includes(test.preset)) presets.push(test.preset);
+  }
+  if (!presets.length && gameRequirements[game.identity_key]) presets.push('high');
+  if (game.identity_key === legacyGameKey && db.prepare('SELECT 1 FROM benchmarks WHERE game_id=? AND graphics_preset=? LIMIT 1').get(gameId, legacyPilot.preset)) {
+    presets.push(legacyPilot.preset);
+  }
+  const defaultPreset = presets.includes('high') ? 'high' : presets[0] ?? null;
+  const visiblePresets = hasGpuReferenceEstimates(db, gameId)
+    ? [...new Set([...Object.keys(forecastConfig.presets), ...presets])]
+    : presets;
   const result = {
     verified: Boolean(profile),hardwareVerified:Boolean(gpu),reviewedAt:'2026-10-31',scope:profile?.scope ?? 'Расширенные настройки этой игры ещё не проверены.',
-    presets: presets.map(value=>({value,label:labels[value]??value})),
+    presets: visiblePresets.map(value=>({value,label:labels[value]??value})), defaultPreset,
     rayTracing:[off,...(rtCapable?(profile?.rt??[]):[]).map(value=>({value,label:labels[value]??value}))],
     upscaling:[{value:'off',label:'Выключено / Native',prefix:'off',modes:[]},...(profile?.upscalers??[]).filter(item=>supports[item.requires])],
     frameGeneration:[off,...(profile?.frameGeneration??[]).filter(item=>supports[item.requires])],

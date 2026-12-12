@@ -81,6 +81,25 @@ try {
 
   await call('Page.enable');await call('Runtime.enable');await call('Network.enable');await resize(1440);
   await go('index.html','document.querySelector("form") && document.querySelectorAll(".game-card").length===6');
+  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  const heroVideo = 'document.querySelector("#hero-carousel .hero-video")';
+  check('статичный кадр перелива загружается', await evaluate(`(async () => {
+    const image = document.querySelector('#hero-carousel .hero-image');
+    await image.decode();
+    return image.naturalWidth > 0;
+  })()`));
+  await waitFor(`${heroVideo}?.currentTime > 0.1 && !${heroVideo}.hidden`);
+  check('перелив зациклен, кадр сохраняет масштаб', await evaluate(`
+    ${heroVideo}.loop && ${heroVideo}.muted && getComputedStyle(${heroVideo}).transform === 'none'
+  `));
+  await evaluate('document.querySelector("#about").scrollIntoView({behavior:"instant"})');
+  await waitFor(`${heroVideo}.paused`);
+  await evaluate('scrollTo({top:0,behavior:"instant"})');
+  await waitFor(`!${heroVideo}.paused`);
+  check('перелив воспроизводится только на видимом первом экране');
+  check('на главном экране только две кнопки переключения слайдов', await evaluate(`
+    [...document.querySelectorAll('#hero-carousel button')].map(button => button.dataset.bsSlideTo).join(',') === '0,1'
+  `));
   check('CPU, GPU и игра — три доступных комбобокса',await evaluate('document.querySelectorAll("input[role=combobox]").length===3'));
   check('для игры ровно одно поле, без соседнего select/поиска',await evaluate('document.querySelectorAll("[name=game]").length===1 && !document.querySelector("select[name=game]") && !document.querySelector(".fields input[type=search]")'));
   check('служебные подписи спрятаны, техническая панель удалена',await evaluate('!document.querySelector(".availability-options") && !document.querySelector(".hardware-choice-status:not(.visually-hidden)") && !document.querySelector(".form-actions .form-note")'));
@@ -124,6 +143,111 @@ try {
   await evaluate(`import('./assets/js/components/results.js').then(module=>module.showResult(${JSON.stringify(measuredAnswer)}))`);
   check('компонент результатов отличает измерение от прогноза',await evaluate('document.querySelector("[data-result-state]").textContent==="Реальный бенчмарк" && !document.querySelector(".metric strong").textContent.includes("≈")'));
 
+  const cpuId=name=>db.prepare('SELECT id FROM processors WHERE model=?').get(name).id;
+  const hogwartsRamTest = {
+    game_id: db.prepare("SELECT id FROM games WHERE steam_appid='990080'").get().id,
+    cpu_id: cpuId('AMD Ryzen 9 9900X'),
+    gpu_id: db.prepare("SELECT id FROM graphics_cards WHERE identity_key='geforce rtx 5090|desktop'").get().id,
+    ram_gb: 32, resolution_width: 1920, resolution_height: 1080, graphics_preset: 'ultra'
+  };
+  await setForm(hogwartsRamTest);
+  check('профиль памяти необязателен', await evaluate('document.querySelector("[name=ramProfile]").value === "" && !document.querySelector("[name=ramProfile]").required'));
+  await change('ramProfile','ddr5-4800');await submit();
+  check('профиль памяти отправляется из формы и меняет FPS', await fps()===155 &&
+    await evaluate('document.querySelector("[data-result-message]").textContent.includes("DDR5-4800") && document.querySelector(".result-source").href.includes("pcgamer.com")'));
+  await change('ramProfile','ddr5-6000');await submit();
+  check('смена скорости памяти пересчитывает ту же сборку', await fps()===185);
+  await change('ramProfile','');
+
+  const cyber4090=db.prepare("SELECT b.* FROM benchmarks b JOIN graphics_cards g ON g.id=b.gpu_id WHERE b.game_id=1 AND g.model='GeForce RTX 4090' AND b.data_type='estimated' ORDER BY b.id LIMIT 1").get();
+  await setForm(cyber4090);await selectChoice('cpu',cpuId('AMD Ryzen 7 9800X3D'));await submit();const fastCpuFps=await fps();
+  check('выбран игровой тест CPU и показан отдельный источник',await evaluate('document.querySelector(".result-cpu").textContent==="CPU: игровой тест" && document.querySelector(".result-cpu-source").href.includes("notebookcheck.net") && document.querySelector("[data-result-state]").textContent==="Ориентировочный прогноз"'));
+  await selectChoice('cpu',cpuId('Intel Core i5-12400F'));await submit();
+  check('без прямого теста CPU включается резервная оценка и меняется FPS',await fps()<fastCpuFps && await evaluate('document.querySelector(".result-cpu").textContent==="CPU: приблизительно" && document.querySelector(".result-explanation").textContent.includes("отношение игровых индексов")'));
+  check('CPU-прогноз не выдумывает 1% Low и не заявляет учёт RAM',await evaluate('[...document.querySelectorAll(".metric strong")].slice(1).every(node=>node.textContent.includes("—")) && document.querySelector(".result-short-note").textContent.includes("Влияние объёма RAM не оценено")'));
+  await selectChoice('cpu',cpuId('AMD Ryzen 5 5600'));await submit();
+  check('для CPU без основы честный статус вместо аналога',await evaluate('document.querySelector(".result-cpu").textContent==="CPU: нет основы" && !document.querySelector(".result-cpu-source")'));
+  const farCry=db.prepare("SELECT b.* FROM benchmarks b JOIN games g ON g.id=b.game_id WHERE g.steam_appid='552520' AND b.gpu_id=? AND b.data_type='estimated' ORDER BY b.id LIMIT 1").get(cyber4090.gpu_id);
+  await setForm(farCry);await selectChoice('cpu',cpuId('Intel Core i5-12400F'));await submit();
+  check('индивидуальный тест CPU этой игры имеет приоритет над игровым индексом',await evaluate('document.querySelector(".result-cpu").textContent==="CPU: игровой тест" && document.querySelector(".result-explanation").textContent.includes("173 FPS")'));
+  for(const width of [1440,375]){
+    await resize(width);await evaluate('document.querySelector("[data-results]").scrollIntoView({behavior:"instant",block:"start"})');
+    check('CPU-результат без горизонтальной прокрутки '+width,await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+    const shot=await call('Page.captureScreenshot',{format:'png'});await writeFile(join(artifacts,'cpu-hybrid-'+width+'.png'),Buffer.from(shot.data,'base64'));
+  }
+  await resize(1440);
+
+  const laptopGpu=db.prepare("SELECT id FROM graphics_cards WHERE model='GeForce RTX 3060 Laptop GPU' AND form_factor='Mobile'").get();
+  const desktopGpu=db.prepare("SELECT id FROM graphics_cards WHERE model='GeForce RTX 2060' AND form_factor='Desktop'").get();
+  if(laptopGpu&&desktopGpu){
+    await setForm({...model,cpu_id:cpuId('AMD Ryzen 5 5600'),gpu_id:desktopGpu.id});
+    await submit();const desktopFps=await fps();
+    check('Control рассчитывается для RTX 2060 из каталога',desktopFps>0 &&
+      await evaluate(`document.querySelector('.result-explanation').textContent.includes('G3D Mark для GeForce RTX 2060') &&
+        document.querySelector('.result-confidence').textContent.includes('Низкая')`));
+    await selectChoice('gpu',laptopGpu.id);await ready();await submit();
+    check('ноутбучная RTX 3060 получает прогноз для своего индекса',await fps()>0 && await fps()!==desktopFps &&
+      await evaluate(`document.querySelector('.result-explanation').textContent.includes('G3D Mark для GeForce RTX 3060 Laptop GPU') &&
+        document.querySelectorAll('.result-reference-list li').length===2`));
+    await change('resolution','3840x2160');await submit();
+    check('в 4K FPS по индексу пересчитывается',await fps()>0&&await fps()<desktopFps);
+  }
+
+  const gtaGameId=db.prepare("SELECT id FROM games WHERE identity_key='steam:271590'").get().id;
+  await typeChoice('cpu','13980HX');
+  check('подсказка отличает ноутбучный CPU',await evaluate('document.querySelector("#cpu-suggestions [role=option]").textContent.includes("Ноутбучный")'));
+  const historical=db.prepare(`SELECT b.* FROM benchmarks b JOIN graphics_cards g ON g.id=b.gpu_id
+    WHERE b.game_id=? AND b.graphics_preset='legacy-2015' AND b.resolution_width=1920
+    AND g.model='GeForce GTX 980' AND json_extract(b.conditions_json,'$.series')='gpu' LIMIT 1`).get(gtaGameId);
+  if(historical){
+    await setForm(historical);await submit();
+    check('исторический стенд возвращает опубликованный FPS',await fps()===historical.average_fps &&
+      await evaluate('document.querySelector("[data-result-state]").textContent.includes("Исторический замер")'));
+    await change('preset','high');await submit();
+    check('GTA V Legacy на высоких получает прогноз со средней уверенностью при совпадении сборки',await fps()===historical.average_fps &&
+      await evaluate(`document.querySelector('[name=preset]').value==='high' &&
+        document.querySelector('.metric strong').textContent.includes('≈') &&
+        document.querySelector('.result-confidence').textContent.includes('Средняя') &&
+        document.querySelector('.result-explanation').textContent.includes('ориентир') &&
+        document.querySelector('.result-source').href.includes('overclockers.ru')`));
+    await change('resolution','3840x2160');await submit();
+    check('GTA V Legacy в 4K показывает оценку из QHD с низкой уверенностью',await fps()>0 && await fps()<historical.average_fps &&
+      await evaluate(`document.querySelector('.metric strong').textContent.includes('≈') &&
+        document.querySelector('.result-confidence').textContent.includes('Низкая') &&
+        /4K.*QHD.*коэффициент/.test(document.querySelector('.result-explanation').textContent)`));
+    await change('resolution','1920x1080');
+    const neighbor=db.prepare("SELECT id FROM graphics_cards WHERE identity_key='geforce gtx 1650|desktop'").get();
+    if(neighbor){
+      await selectChoice('gpu',neighbor.id);await ready();await submit();
+      check('прогноз GTA V по соседям использует InnoReviews и показывает два замера',
+        await evaluate(`document.querySelector('.metric strong').textContent.includes('≈') &&
+          document.querySelectorAll('.pilot-runs li').length===2 &&
+          document.querySelector('.result-method').textContent.includes('Индекс растеризации InnoReviews')`));
+    }
+    if(desktopGpu){
+      await selectChoice('gpu',desktopGpu.id);await ready();await change('preset','legacy-2015');await submit();
+      const retry=await evaluate('document.querySelector(".result-retry")?.textContent');
+      check('из недоступного профиля обзора есть переход к обычному прогнозу',retry==='Рассчитать на высоких');
+      await evaluate('document.querySelector(".result-retry").click()');await ready();
+      check('кнопка повторяет расчёт для выбранной сборки',await fps()>0 &&
+        await evaluate(`document.querySelector('[name=preset]').value==='high' &&
+          document.querySelector('.result-explanation').textContent.includes('G3D Mark для GeForce RTX 2060')`));
+    }
+  }
+  await setForm({...model,game_id:gtaGameId,ram_gb:4});
+  await typeChoice('gpu','FrameScope Missing GPU');await press('Escape');await ready();await submit();
+  check('сверка GTA V доступна даже при отсутствии FPS',await evaluate(`!document.querySelector('[data-requirements]').hidden &&
+    document.querySelector('[data-requirements] a').href.includes('support.rockstargames.com') &&
+    document.querySelector('[data-requirements] tbody tr:last-child').textContent.includes('Меньше нужного') &&
+    document.querySelector('.metric strong').textContent.includes('—')`));
+  await evaluate('document.querySelector("[data-requirements] summary").click()');
+  for(const width of [1440,320]){
+    await resize(width);await evaluate('document.querySelector("[data-requirements]").scrollIntoView({behavior:"instant",block:"start"})');
+    check('системные требования помещаются на ширине '+width,await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'));
+    const shot=await call('Page.captureScreenshot',{format:'png'});await writeFile(join(artifacts,'gta-requirements-'+width+'.png'),Buffer.from(shot.data,'base64'));
+  }
+  await resize(1440);
+
   await setForm(model);const hardwareBefore=db.prepare('SELECT (SELECT count(*) FROM processors)+(SELECT count(*) FROM graphics_cards) n').get().n;
   await typeChoice('gpu','FrameScope Nonexistent GPU 99999');await press('Escape');await submit();
   check('полное отсутствие данных объясняется без FPS другой модели',await evaluate('document.querySelector("[data-result-state]").textContent==="Недостаточно данных" && document.querySelector("[data-result-message]").textContent.includes("даже для ориентировочного") && document.querySelector(".metric strong").textContent.includes("—")'));
@@ -132,20 +256,52 @@ try {
   check('ручные названия не добавлены в базу',hardwareBefore===db.prepare('SELECT (SELECT count(*) FROM processors)+(SELECT count(*) FROM graphics_cards) n').get().n);
   await setForm(model);delayEstimate=true;await evaluate('document.querySelector("form").requestSubmit()');await waitFor('document.querySelector("[type=submit]").disabled');await change('ram',16);await sleep(500);delayEstimate=false;
   check('устаревший ответ не отображается',await evaluate('document.querySelector("[data-result-state]").textContent==="Ожидает расчёта"'));
-  check('преимущества описывают текущие и будущие функции',await evaluate('[...document.querySelectorAll(".benefit-card h3")].map(node=>node.textContent).join("|")==="Анализ производительности|FrameScope Companion|Сообщество FrameScope"'));
-  await evaluate('document.querySelector("#companion summary").click();document.querySelector("#community summary").click()');check('описания будущих функций раскрываются',await evaluate('document.querySelector("#companion details").open && document.querySelector("#community details").open'));
-  await evaluate('document.querySelector("[data-bs-slide=next]").click()');await waitFor('document.querySelectorAll(".carousel-item")[1].classList.contains("active")&&!document.querySelector(".carousel-item-next")');check('карусель сохранена');
+  check('преимущества описывают текущие и будущие функции',await evaluate('[...document.querySelectorAll(".benefit-card h3")].map(node=>node.textContent).join("|")==="Анализ производительности|Сообщество FrameScope"'));
+  await evaluate('document.querySelector("#community summary").click()');check('планы по сообществу раскрываются',await evaluate('document.querySelector("#community details").open'));
+  await evaluate('document.querySelector(\'.carousel-indicators [data-bs-slide-to="1"]\').click()');
+  await waitFor('document.querySelector("[data-slide-announcement]").textContent==="Слайд 2 из 2"');
+  check('карусель содержит два слайда и сообщает об изменении',await evaluate('document.querySelectorAll(".carousel-item").length===2 && document.querySelectorAll(".carousel-indicators button").length===2 && document.querySelectorAll(".carousel-item")[1].classList.contains("active")'));
   for(const width of [320,375,768,1024,1440,1920]){await resize(width);check('главная без горизонтальной прокрутки '+width,await evaluate('document.documentElement.scrollWidth<=innerWidth'));}
   await resize(375);await evaluate('document.querySelector(".navbar-toggler").click()');await waitFor('document.querySelector(".navbar-collapse").classList.contains("show")');check('мобильное меню работает');
-  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});check('reduced motion сохранён',await evaluate('getComputedStyle(document.documentElement).scrollBehavior==="auto"'));await call('Emulation.setEmulatedMedia',{features:[]});
+  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});check('reduced motion сохранён',await evaluate('getComputedStyle(document.documentElement).scrollBehavior==="auto"'));
+  await waitFor(`${heroVideo}.paused && ${heroVideo}.hidden`);
+  check('уменьшение движения показывает статичный кадр');
+  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
   await resize(1440);await go('catalog.html','document.querySelectorAll(".game-card").length===24');check('каталог с пагинацией сохранён');
+  check('первые 20 карточек оформлены описаниями и обложками Steam',await evaluate('[...document.querySelectorAll(".game-card")].slice(0,20).every(card=>!card.querySelector(".game-card-description").hidden && card.querySelector("img").src.includes("steamstatic.com"))'));
+  await waitFor('document.querySelector(".game-card img").complete && document.querySelector(".game-card img").naturalWidth>0');
+  check('обложка Steam действительно загружается',await evaluate('document.querySelector(".game-card .art-label").textContent==="Обложка Steam"'));
+  // Реальный отказ внешней сети не должен оставлять сломанную картинку.
+  await call('Network.setBlockedURLs',{urls:['*steamstatic.com/*']});
+  await call('Network.setCacheDisabled',{cacheDisabled:true});
+  await go('catalog.html','document.querySelectorAll(".game-card").length===24');
+  await waitFor('document.querySelector(".game-card img").src.endsWith("city-library.svg") && document.querySelector(".game-card img").complete && document.querySelector(".game-card img").naturalWidth>0');
+  check('без Steam CDN показана локальная иллюстрация и честная подпись',await evaluate('document.querySelector(".game-card .art-label").textContent==="Иллюстрация"'));
+  await call('Network.setBlockedURLs',{urls:[]});await call('Network.setCacheDisabled',{cacheDisabled:false});
+  await go('catalog.html','document.querySelectorAll(".game-card").length===24');
   await evaluate('document.querySelector(".page-main > button").click()');await waitFor('document.querySelectorAll(".game-card").length===48');check('загрузка следующей страницы');
   await evaluate('document.querySelector("#game-search").value="Hogwarts Legacy";document.querySelector("#game-search").dispatchEvent(new Event("input"))');await waitFor('document.querySelectorAll(".game-card").length===1 && document.querySelector(".card-title").textContent==="Hogwarts Legacy"');check('поиск каталога');
   await evaluate('document.querySelector("#genre-filter").value="Гонки";document.querySelector("#genre-filter").dispatchEvent(new Event("change"))');await waitFor('!document.querySelector("[data-empty-catalog]").hidden');check('совместный фильтр и пустое состояние');
   await evaluate('document.querySelector("[data-reset-filters]").click()');await waitFor('document.querySelectorAll(".game-card").length===24');check('сброс фильтров');
   for(const width of [320,375,768,1440]){await resize(width);check('каталог без горизонтальной прокрутки '+width,await evaluate('document.documentElement.scrollWidth<=innerWidth'));}
-  const games=db.prepare('SELECT id,slug FROM games WHERE featured=1 ORDER BY id').all();
-  for(const game of games){await go('game.html?id='+game.slug,'document.querySelector("form") && document.querySelector("[name=game]").readOnly');check('страница '+game.slug,await evaluate('document.querySelector("[name=game]").dataset.choiceId==='+JSON.stringify(String(game.id))));}
+  await evaluate('document.querySelector(\'.game-card a[href="game.html?id=hogwarts-legacy"]\').click()');
+  await waitFor('location.search==="?id=hogwarts-legacy" && document.querySelector(".pc-form")');
+  check('из каталога открывается форма без поля игры',await evaluate('document.querySelector("[data-game-title]").textContent==="Hogwarts Legacy" && !document.querySelector("[name=game]")'));
+  await selectChoice('cpu',cpuId('Intel Core i5-12400F'));
+  await selectChoice('gpu',model.gpu_id);await ready();
+  await change('ram',16);await change('resolution','1920x1080');await change('preset','high');await submit();
+  check('форма считает FPS для открытой игры',await fps()>0 &&
+    await evaluate('document.querySelector(".result-source").href.includes("hogwarts-legacy")'));
+  const games=db.prepare('SELECT name,slug FROM games WHERE featured=1 ORDER BY id').all();
+  for(const game of games){
+    await go('game.html?id='+game.slug,'document.querySelector(".pc-form")');
+    check('страница '+game.slug,await evaluate('!document.querySelector("[name=game]") && document.querySelector("[data-game-title]").textContent==='+JSON.stringify(game.name)));
+  }
+  const library=db.prepare('SELECT name,slug FROM games WHERE library_rank IS NOT NULL AND featured=0 ORDER BY library_rank').all();
+  for(const game of library){
+    await go('game.html?id='+game.slug,'document.querySelector(".pc-form")');
+    check('новая карточка '+game.slug,await evaluate('!document.querySelector("[name=game]") && document.querySelector("[data-game-title]").textContent==='+JSON.stringify(game.name)+' && !document.querySelector("[data-game-credits]").hidden && document.querySelector("[data-game-source]").href.startsWith("https://store.steampowered.com/app/")'));
+  }
   for(const width of [320,375,768,1440]){await resize(width);check('страница игры без горизонтальной прокрутки '+width,await evaluate('document.documentElement.scrollWidth<=innerWidth'));}
   await go('game.html?id=unknown','!document.querySelector("[data-game-not-found]").hidden');check('неизвестная игра обработана');
 
@@ -163,6 +319,11 @@ try {
   for(const width of [1440,375]){
     await resize(width);await evaluate('document.activeElement?.blur();scrollTo({top:0,behavior:"instant"});Promise.all([...document.images].map(image=>{image.loading="eager";return image.decode().catch(()=>{});}))');
     const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});await writeFile(join(artifacts,'forecast-'+width+'.png'),Buffer.from(shot.data,'base64'));
+  }
+  for(const width of [1440,375]){
+    await resize(width);await go('catalog.html','document.querySelectorAll(".game-card").length===24');
+    await evaluate('Promise.all([...document.images].slice(0,6).map(image=>{image.loading="eager";return image.decode().catch(()=>{});}))');
+    const shot=await call('Page.captureScreenshot',{format:'png'});await writeFile(join(artifacts,'library-'+width+'.png'),Buffer.from(shot.data,'base64'));
   }
   check('нет ошибок JavaScript и публичных ресурсов',errors.length===0);
   await writeFile(join(artifacts,'browser-report.json'),JSON.stringify({checks,passed:true,errors,measuredBenchmarkId:measured.id,modelBenchmarkId:model.id},null,2));

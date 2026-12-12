@@ -22,7 +22,7 @@ function skip(result, reason, key) {
   if (result.examples.length < 8) result.examples.push({ key, reason });
 }
 
-function sourceId(db, name, url, license, version, type) {
+export function sourceId(db, name, url, license, version, type) {
   db.prepare('INSERT INTO benchmark_sources(name,url,license,dataset_version,data_type) VALUES (?,?,?,?,?) ON CONFLICT(name,dataset_version) DO NOTHING')
     .run(name, url, license, version, type);
   return db.prepare('SELECT id FROM benchmark_sources WHERE name=? AND dataset_version=?').get(name, version).id;
@@ -62,10 +62,15 @@ export function importPcDataset(db, { gamesCsv, gpusCsv, license, version }) {
   const result = report('PCGameBenchmarks');
   return db.transaction(() => {
     const source = sourceId(db, result.source, 'https://github.com/emilioagustin83/pc-game-fps-dataset', 'CC-BY-4.0', version, 'estimated');
+    db.prepare('UPDATE graphics_cards SET g3d_mark=NULL WHERE g3d_mark IS NOT NULL').run();
+    const setGpuIndex = db.prepare('UPDATE graphics_cards SET g3d_mark=? WHERE id=?');
     const gpuIds = new Map();
     for (const gpu of gpuRows) {
       if (!text(gpu.name) || !text(gpu.type)) { skip(result, 'invalid_gpu', gpu.name); continue; }
-      gpuIds.set(`${normalizeName(gpu.name)}|${gpu.type}`, ensureHardware(db, 'gpu', gpu.name, gpu.type));
+      const id = ensureHardware(db, 'gpu', gpu.name, gpu.type);
+      gpuIds.set(`${normalizeName(gpu.name)}|${gpu.type}`, id);
+      const score = finite(gpu.g3d_mark, 100000);
+      if (score > 0) setGpuIndex.run(score, id);
     }
     const references = Object.entries(referenceGpus).map(([key, [name, type]]) => {
       const id = gpuIds.get(`${normalizeName(name)}|${type}`);

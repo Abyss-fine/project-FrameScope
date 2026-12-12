@@ -1,0 +1,269 @@
+{
+  "items": [
+    {
+      "steamId": "1091500",
+      "storeTitle": "Cyberpunk 2077",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/e9047d8ec47ae3d94bb8b464fb0fc9e9972b4ac7/header.jpg?t=1794474878",
+      "sourceUrl": "https://store.steampowered.com/app/1091500/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "CD PROJEKT RED"
+      ],
+      "publishers": [
+        "CD PROJEKT RED"
+      ]
+    },
+    {
+      "steamId": "870780",
+      "storeTitle": "CONTROL Ultimate Edition",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/870780/ec621653454cdad232187af4eb79f23c05aceca5/header.jpg?t=1781607969",
+      "sourceUrl": "https://store.steampowered.com/app/870780/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Remedy Entertainment"
+      ],
+      "publishers": [
+        "Remedy Entertainment"
+      ]
+    },
+    {
+      "steamId": "1174180",
+      "storeTitle": "Red Dead Redemption 2",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1174180/header.jpg?t=1759502961",
+      "sourceUrl": "https://store.steampowered.com/app/1174180/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Rockstar Games"
+      ],
+      "publishers": [
+        "Rockstar Games"
+      ]
+    },
+    {
+      "steamId": "271590",
+      "storeTitle": "Grand Theft Auto V Legacy",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/271590/header.jpg?t=1765387725",
+      "sourceUrl": "https://store.steampowered.com/app/271590/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Rockstar North"
+      ],
+      "publishers": [
+        "Rockstar Games"
+      ]
+    },
+    {
+      "steamId": "990080",
+      "storeTitle": "Hogwarts Legacy",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/990080/be2971b1023bccb04f993887d70ef4d2060262cf/header.jpg?t=1790708992",
+      "sourceUrl": "https://store.steampowered.com/app/990080/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Avalanche Software"
+      ],
+      "publishers": [
+        "Warner Bros. Games"
+      ]
+    },
+    {
+      "steamId": "1086940",
+      "storeTitle": "Baldur's Gate 3",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1086940/48a2fcbda8565bb45025e98fd8ebde8a7203f6a0/header.jpg?t=1777363040",
+      "sourceUrl": "https://store.steampowered.com/app/1086940/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Larian Studios"
+      ],
+      "publishers": [
+        "Larian Studios"
+      ]
+    },
+    {
+      "steamId": "1245620",
+      "storeTitle": "ELDEN RING",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/header.jpg?t=1790290043",
+      "sourceUrl": "https://store.steampowered.com/app/1245620/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "FromSoftware, Inc."
+      ],
+      "publishers": [
+        "FromSoftware, Inc.",
+        "Bandai Namco Entertainment"
+      ]
+    },
+    {
+      "steamId": "1551360",
+      "storeTitle": "Forza Horizon 5",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1551360/header.jpg?t=1788546569",
+      "sourceUrl": "https://store.steampowered.com/app/1551360/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Playground Games"
+      ],
+      "publishers": [
+        "Xbox Game Studios"
+      ]
+    },
+    {
+      "steamId": "730",
+      "storeTitle": "Counter-Strike 2",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/162664aa5da85f418105350c5d67ca565f6c3713/header.jpg?t=1793054556",
+      "sourceUrl": "https://store.steampowered.com/app/730/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Valve"
+      ],
+      "publishers": [
+        "Valve"
+      ]
+    },
+    {
+      "steamId": "292030",
+      "storeTitle": "The Witcher 3: Wild Hunt — Remastered",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/292030/4b5b1ba5061b8a992cc69ac58b4245434edb4296/header.jpg?t=1797005586",
+      "sourceUrl": "https://store.steampowered.com/app/292030/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "CD PROJEKT RED"
+      ],
+      "publishers": [
+        "CD PROJEKT RED"
+      ]
+    },
+    {
+      "steamId": "782330",
+      "storeTitle": "DOOM Eternal",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/782330/feaf8293bcd2d078422faa547bc0d707c08f606e/header.jpg?t=1783432602",
+      "sourceUrl": "https://store.steampowered.com/app/782330/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "id Software"
+      ],
+      "publishers": [
+        "Bethesda Softworks"
+      ]
+    },
+    {
+      "steamId": "2050650",
+      "storeTitle": "Resident Evil 4",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2050650/header.jpg?t=1772502922",
+      "sourceUrl": "https://store.steampowered.com/app/2050650/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "CAPCOM Co., Ltd."
+      ],
+      "publishers": [
+        "CAPCOM Co., Ltd."
+      ]
+    },
+    {
+      "steamId": "553850",
+      "storeTitle": "HELLDIVERS™ 2",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/553850/99c6a0ff44e7460b1c501ea6feefc34129c91a44/header.jpg?t=1796723888",
+      "sourceUrl": "https://store.steampowered.com/app/553850/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Arrowhead Game Studios"
+      ],
+      "publishers": [
+        "PlayStation Publishing LLC"
+      ]
+    },
+    {
+      "steamId": "1172470",
+      "storeTitle": "Apex Legends™",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1172470/4219c147f1e094297c726d537518babba7f3ae2d/header.jpg?t=1794958367",
+      "sourceUrl": "https://store.steampowered.com/app/1172470/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Respawn"
+      ],
+      "publishers": [
+        "Electronic Arts"
+      ]
+    },
+    {
+      "steamId": "2358720",
+      "storeTitle": "Black Myth: Wukong",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/header.jpg?t=1760601605",
+      "sourceUrl": "https://store.steampowered.com/app/2358720/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Game Science"
+      ],
+      "publishers": [
+        "Game Science"
+      ]
+    },
+    {
+      "steamId": "413150",
+      "storeTitle": "Stardew Valley",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/413150/header.jpg?t=1786554168",
+      "sourceUrl": "https://store.steampowered.com/app/413150/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "ConcernedApe"
+      ],
+      "publishers": [
+        "ConcernedApe"
+      ]
+    },
+    {
+      "steamId": "367520",
+      "storeTitle": "Hollow Knight",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/367520/3c3489495136b26b34f8a9543c7f5645b99d388c/header.jpg?t=1776125684",
+      "sourceUrl": "https://store.steampowered.com/app/367520/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Team Cherry"
+      ],
+      "publishers": [
+        "Team Cherry"
+      ]
+    },
+    {
+      "steamId": "1145360",
+      "storeTitle": "Hades",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1145360/header.jpg?t=1758127023",
+      "sourceUrl": "https://store.steampowered.com/app/1145360/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Supergiant Games"
+      ],
+      "publishers": [
+        "Supergiant Games"
+      ]
+    },
+    {
+      "steamId": "289070",
+      "storeTitle": "Sid Meier’s Civilization® VI",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/289070/header.jpg?t=1792718069",
+      "sourceUrl": "https://store.steampowered.com/app/289070/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Firaxis Games",
+        "Aspyr (Mac)",
+        "Aspyr (Linux)"
+      ],
+      "publishers": [
+        "2K",
+        "Aspyr (Mac)",
+        "Aspyr (Linux)"
+      ]
+    },
+    {
+      "steamId": "275850",
+      "storeTitle": "No Man's Sky",
+      "imageUrl": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/275850/84d0df065c36eb8ded7bdf0d8fccd19d43b6c005/header.jpg?t=1795617043",
+      "sourceUrl": "https://store.steampowered.com/app/275850/",
+      "checkedAt": "2026-12-11",
+      "developers": [
+        "Hello Games"
+      ],
+      "publishers": [
+        "Hello Games"
+      ]
+    }
+  ]
+}

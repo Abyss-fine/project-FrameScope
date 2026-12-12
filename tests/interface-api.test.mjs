@@ -17,18 +17,29 @@ async function fixture(t){
   return {db,request,body};
 }
 
-test('поиск GPU различает SUPER, Ti и Mobile, вход проверяется',async t=>{
+test('поиск GPU показывает подборку и карты с замерами, различает SUPER и Mobile',async t=>{
   const {db,request}=await fixture(t);
   const superId=ensureHardware(db,'gpu','GeForce RTX 4070 SUPER','Desktop');
-  const mobile=ensureHardware(db,'gpu','GeForce RTX 4070','Mobile');
-  ensureHardware(db,'gpu','GeForce RTX 4070 Ti','Desktop');
+  const outside=ensureHardware(db,'gpu','GeForce RTX test outside catalog','Desktop');
   const found=await request('/api/hardware/gpus?search=RTX%204070%20SUPER&limit=10');
-  assert.equal(found.body.items.length,1);assert.equal(found.body.items[0].id,superId);
-  const all=await request('/api/hardware/gpus?search=4070');assert.equal(all.body.items.length,4);assert.ok(all.body.items.some(row=>row.id===mobile&&row.form_factor==='Mobile'));
+  assert.ok(found.body.items.some(row=>row.id===superId));
+  assert.ok(found.body.items.some(row=>/Ti Super/i.test(row.model)&&row.id!==superId));
+  const all=await request('/api/hardware/gpus');
+  assert.equal(all.body.items.length,108);
+  assert.ok(all.body.items.some(row=>row.model==='GeForce RTX 3060 Laptop GPU'&&row.form_factor==='Mobile'));
+  assert.ok(!all.body.items.some(row=>row.id===outside));
+  const source=db.prepare("INSERT INTO benchmark_sources(name,url,license,dataset_version,data_type) VALUES ('TEST','https://example.com','TEST','1','measured')").run().lastInsertRowid;
+  insertBenchmark(db,{game_id:1,gpu_id:outside,resolution_width:1920,resolution_height:1080,graphics_preset:'high',
+    average_fps:60,source_id:source,data_type:'measured',external_key:'test-gpu',source_url:'https://example.com'});
+  const measured=await request('/api/hardware/gpus?search=outside');
+  assert.equal(measured.body.items[0].id,outside);
   assert.equal((await request('/api/hardware/gpus?search='+encodeURIComponent("' OR 1=1 --"))).body.items.length,0);
   assert.equal((await request('/api/hardware/gpus?limit=0')).status,400);
   assert.equal((await request('/api/hardware/cpus?search[]=Ryzen')).status,400);
-  assert.equal((await request('/api/hardware/cpus?search=RYZEN%205')).body.items.length,2);
+  const ryzen5=(await request('/api/hardware/cpus?search=RYZEN%205')).body.items;
+  assert.ok(ryzen5.some(item=>item.model==='AMD Ryzen 5 7600'));
+  assert.ok(ryzen5.some(item=>item.model==='AMD Ryzen 5 7600X'));
+  assert.notEqual(ryzen5.find(item=>item.model==='AMD Ryzen 5 7600').id,ryzen5.find(item=>item.model==='AMD Ryzen 5 7600X').id);
 });
 
 test('ручной CPU/GPU не подбирается по похожему имени и не записывается в справочник',async t=>{
@@ -41,6 +52,69 @@ test('ручной CPU/GPU не подбирается по похожему и�
     assert.equal(result.status,404);assert.equal(result.body.code,'MANUAL_HARDWARE_NO_DATA');assert.equal(result.body.manualHardware[kind+'Name'],name);assert.equal(result.body.averageFps,undefined);
   }
   assert.deepEqual(counts(),before);
+});
+
+test('поправка RAM использует парные тесты игры и сохраняет обычный прогноз вне их условий', async t => {
+  const { db, request, body } = await fixture(t);
+  const path = '/api/benchmarks/estimate';
+  const cpuId = ensureHardware(db, 'cpu', 'AMD Ryzen 9 9900X');
+  const gpuId = ensureHardware(db, 'gpu', 'NVIDIA GeForce RTX 5090', 'Desktop');
+  const hogwarts = db.prepare('SELECT id FROM games WHERE steam_appid=?').get('990080').id;
+  const counterStrike = db.prepare('SELECT id FROM games WHERE steam_appid=?').get('730').id;
+  const query = { ...body, gameId: hogwarts, cpuId, gpuId, graphicsPreset: 'ultra' };
+
+  const settings = await request(`/api/games/${hogwarts}/settings?gpuId=${gpuId}`);
+  assert.ok(settings.body.presets.some(item => item.value === 'ultra'));
+  const requestProfile = async (ramProfile, overrides = {}) => {
+    const result = await request(path, { ...query, ...overrides, ramProfile });
+    assert.equal(result.status, 200);
+    return result.body;
+  };
+  const slow = await requestProfile('ddr5-4800');
+  const middle = await requestProfile('ddr5-5600');
+  const fast = await requestProfile('ddr5-6000');
+  assert.equal(slow.method, 'ram-reference-estimate');
+  assert.equal(slow.resultType, 'estimated');
+  assert.equal(slow.source.name, 'PC Gamer');
+  assert.equal(slow.onePercentLow, null);
+  assert.equal(slow.memoryAssessment.factor, 154 / 183);
+  assert.equal(fast.memoryAssessment.factor, 1);
+  assert.deepEqual([slow.averageFps, middle.averageFps, fast.averageFps], [155, 175, 185]);
+
+  const cs2 = await requestProfile('ddr5-4800', { gameId: counterStrike });
+  assert.equal(cs2.memoryAssessment.factor, 363 / 392);
+  const hogwarts4k = await requestProfile('ddr5-4800', { resolution: '3840x2160' });
+  assert.equal(hogwarts4k.memoryAssessment.factor, 1);
+  assert.equal(hogwarts4k.memoryAssessment.comparisonFps, 131);
+
+  const insertSource = (name, dataType) => Number(db.prepare(
+    'INSERT INTO benchmark_sources(name,url,license,dataset_version,data_type) VALUES (?,?,?,?,?)'
+  ).run(name, 'https://example.com', 'TEST', 'fixture-ram', dataType).lastInsertRowid);
+  const row = {
+    game_id: hogwarts, gpu_id: gpuId, resolution_width: 1920, resolution_height: 1080,
+    graphics_preset: 'ultra', ray_tracing_mode: 'off', upscaling_mode: 'off', frame_generation_mode: 'off',
+    average_fps: 200, source_url: 'https://example.com'
+  };
+  insertBenchmark(db, { ...row, source_id: insertSource('RAM estimate fixture', 'estimated'), data_type: 'estimated', external_key: 'ram-estimate' });
+  const baseline = await requestProfile(undefined);
+  assert.equal(baseline.averageFps, 200);
+  assert.equal(baseline.memoryAssessment, undefined);
+  for (const profile of ['ddr4-3200', 'ddr5-6400']) {
+    const fallback = await requestProfile(profile);
+    assert.equal(fallback.averageFps, baseline.averageFps);
+    assert.deepEqual(fallback.memoryAssessment, { profile, status: 'unavailable' });
+  }
+  assert.equal((await requestProfile('ddr5-4800', { ramGb: 16 })).averageFps, baseline.averageFps);
+  assert.equal((await request(path, { ...query, ramProfile: '3200' })).status, 400);
+
+  insertBenchmark(db, {
+    ...row, cpu_id: cpuId, ram_gb: 32, os: 'windows', average_fps: 199,
+    source_id: insertSource('RAM measured fixture', 'measured'), data_type: 'measured', external_key: 'ram-measured'
+  });
+  const measured = await requestProfile('ddr5-4800');
+  assert.equal(measured.resultType, 'measured');
+  assert.equal(measured.averageFps, 199);
+  assert.equal(measured.memoryAssessment.status, 'published-measurement');
 });
 
 test('неверные ручные модели отклоняются, текст с HTML не исполняется',async t=>{

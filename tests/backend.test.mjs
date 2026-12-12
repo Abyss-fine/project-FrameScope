@@ -46,9 +46,11 @@ test('health, статика и недоступность приватных ф
 
 test('каталог SQLite: поиск, фильтр, пагинация, старые slug',async t=>{
   const {request}=await fixture(t);
-  const all=await request('/api/games?limit=2');assert.equal(all.body.total,10);assert.equal(all.body.items.length,2);
+  const all=await request('/api/games?limit=2');assert.equal(all.body.total,21);assert.equal(all.body.items.length,2);
   assert.equal((await request('/api/games?search=%20CONTROL%20')).body.items[0].slug,'control');
+  assert.equal((await request('/api/games?search='+encodeURIComponent("baldur's"))).body.items[0].slug,'baldurs-gate-3');
   assert.equal((await request('/api/games?genre='+encodeURIComponent('Гонки'))).body.total,1);
+  assert.equal((await request('/api/games?search=control&genre='+encodeURIComponent('Гонки'))).body.total,0);
   assert.equal((await request('/api/games?search='+encodeURIComponent("' OR 1=1 --"))).body.total,0);
   assert.equal((await request('/api/games/control')).body.title,'Control');
   assert.equal((await request('/api/games/unknown')).status,404);
@@ -59,7 +61,9 @@ test('каталог SQLite: поиск, фильтр, пагинация, ст�
 test('списки CPU и GPU поступают с сервера',async t=>{
   const {request}=await fixture(t);
   const gpus=await request('/api/hardware/gpus');assert.equal(gpus.status,200);assert.ok(gpus.body.items.some(item=>item.model.includes('4070')));
-  assert.equal((await request('/api/hardware/cpus')).body.items.length,6);
+  const cpus=(await request('/api/hardware/cpus')).body.items;
+  assert.ok(cpus.some(item=>item.model==='AMD Ryzen 5 5600'));
+  assert.ok(cpus.some(item=>item.model==='AMD Ryzen 7 9800X3D'));
 });
 
 test('точный замер имеет приоритет перед модельной оценкой',async t=>{

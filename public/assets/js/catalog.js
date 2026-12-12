@@ -20,7 +20,7 @@ async function updateCatalog(append=false) {
     renderGameCards(grid,items);
     if(genre.options.length===1)result.genres.forEach(title=>genre.add(new Option(title,title)));
     count.textContent=`Найдено игр: ${result.total}. Показано: ${items.length}`;
-    document.querySelector('.catalog-meta > span').textContent='Каталог из SQLite';
+    document.querySelector('.catalog-meta > span').textContent='Подборка FrameScope и полный каталог';
     empty.hidden=result.total>0;more.hidden=items.length>=result.total;more.textContent='Показать ещё';
   } catch(error) {
     if(token!==requestId||error.name==='AbortError')return;

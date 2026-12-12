@@ -1,8 +1,31 @@
 import { games } from '../../public/assets/js/data/games.js';
 import { hardware } from '../../public/assets/js/data/hardware.js';
 import { hardwareIdentity, manufacturer } from '../services/normalize.js';
+import { seedLibrary } from './library.js';
+import { seedCpuReferences } from './cpu-reference.js';
+import cpuCatalog from '../data/cpu-catalog.json' with { type: 'json' };
+import gpuCatalog from '../data/gpu-catalog.json' with { type: 'json' };
+import { gameRequirements, legacyGameKey } from '../data/game-requirements.js';
 
 const steamIds = ['1091500', '870780', null, '1174180', '271590', '990080', '1086940', '1245620', '1551360', '730'];
+
+function seedHardwareCatalog(db) {
+  db.prepare('UPDATE processors SET inno_gaming_score=NULL WHERE inno_gaming_score IS NOT NULL').run();
+  const setCpuDetails = db.prepare('UPDATE processors SET form_factor=?, inno_gaming_score=? WHERE id=?');
+  for (const [name, score] of cpuCatalog.Desktop) {
+    setCpuDetails.run('Desktop', score, ensureHardware(db, 'cpu', name));
+  }
+  for (const name of cpuCatalog.Mobile) {
+    setCpuDetails.run('Mobile', null, ensureHardware(db, 'cpu', name));
+  }
+  const markDesktop = db.prepare("UPDATE processors SET form_factor='Desktop' WHERE id=? AND form_factor IS NULL");
+  for (const profile of Object.values(gameRequirements)) {
+    for (const tier of [profile.minimum, profile.recommended]) {
+      for (const model of tier.cpu) markDesktop.run(ensureHardware(db, 'cpu', model));
+      for (const [model] of tier.gpu) ensureHardware(db, 'gpu', model, 'Desktop');
+    }
+  }
+}
 
 export function ensureHardware(db, kind, model, formFactor = '') {
   const table = kind === 'cpu' ? 'processors' : 'graphics_cards';
@@ -26,5 +49,12 @@ export function seedDatabase(db) {
       image: game.image, source: game.source, edition: game.edition ?? null }));
     hardware.cpu.forEach(model => ensureHardware(db, 'cpu', model));
     hardware.gpu.forEach(model => ensureHardware(db, 'gpu', model, 'Desktop'));
+    seedLibrary(db);
+    seedCpuReferences(db, ensureHardware);
+    seedHardwareCatalog(db);
+    for (const [model] of gpuCatalog.desktop) ensureHardware(db, 'gpu', model, 'Desktop');
+    for (const model of gpuCatalog.mobile) ensureHardware(db, 'gpu', model, 'Mobile');
+    db.prepare('UPDATE games SET name=? WHERE identity_key=? AND name<>?')
+      .run(gameRequirements[legacyGameKey].edition, legacyGameKey, gameRequirements[legacyGameKey].edition);
   })();
 }

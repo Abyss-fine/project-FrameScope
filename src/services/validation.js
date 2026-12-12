@@ -1,3 +1,5 @@
+import { ramProfiles } from '../../public/assets/js/data/ram-profiles.js';
+
 export class ApiError extends Error {
   constructor(status, code, message, details = {}) {
     super(message);
@@ -27,7 +29,7 @@ export function queryText(value, name, fallback = '') {
 
 export function validateEstimate(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'INVALID_REQUEST', 'Требуется JSON-объект конфигурации.');
-  const allowed = ['gameId','cpuId','gpuId','cpuName','gpuName','ramGb','resolution','graphicsPreset','rayTracingMode','upscalingMode','upscalingTechnology','upscalingQuality','frameGenerationMode','gameVersion','os'];
+  const allowed = ['gameId','cpuId','gpuId','cpuName','gpuName','ramGb','ramProfile','resolution','graphicsPreset','rayTracingMode','upscalingMode','upscalingTechnology','upscalingQuality','frameGenerationMode','gameVersion','os'];
   if (Object.keys(body).some(key => !allowed.includes(key))) throw new ApiError(400, 'INVALID_REQUEST', 'Запрос содержит неизвестные поля.');
   const result = {};
   result.gameId=positiveInteger(body.gameId,'gameId');
@@ -42,6 +44,10 @@ export function validateEstimate(body) {
     }
   }
   result.ramGb = positiveInteger(body.ramGb, 'ramGb', 2048);
+  if (body.ramProfile !== undefined && body.ramProfile !== null) {
+    result.ramProfile = ramProfiles.find(profile => profile.id === body.ramProfile);
+    if (!result.ramProfile) throw new ApiError(400, 'INVALID_REQUEST', 'Выбери тип и скорость памяти из списка или оставь поле пустым.');
+  }
   if (typeof body.resolution !== 'string' || !/^\d{3,5}x\d{3,5}$/.test(body.resolution)) throw new ApiError(400, 'INVALID_REQUEST', 'resolution: ожидается, например, 1920x1080.');
   [result.width, result.height] = body.resolution.split('x').map(Number);
   if (result.width > 16384 || result.height > 16384) throw new ApiError(400, 'INVALID_REQUEST', 'Разрешение слишком большое.');

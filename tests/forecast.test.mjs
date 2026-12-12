@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openDatabase } from '../src/db/database.js';
-import { seedDatabase } from '../src/db/seed.js';
-import { insertBenchmark } from '../src/services/importers.js';
+import { ensureHardware, seedDatabase } from '../src/db/seed.js';
+import { insertBenchmark, sourceId } from '../src/services/importers.js';
 import { estimate } from '../src/services/estimate.js';
 import { graphicsSettings } from '../src/services/graphics-settings.js';
 
@@ -63,8 +63,70 @@ test('RT/DLSS/FG не получают произвольных коэффици
 test('нет основы для игры/GPU, неизвестное разрешение и специальный пресет не оцениваются',t=>{
   const {db,query,add}=fixture(t);add();
   for(const change of [{gameId:2},{gpuId:1},{resolution:'1920x1200'},{graphicsPreset:'steam deck'},{graphicsPreset:'__proto__'}]){
-    const result=estimate(db,{...query,...change});assert.equal(result.status,404);assert.equal(result.body.averageFps,undefined);assert.match(result.body.message,/даже для ориентировочного/);
+    const result=estimate(db,{...query,...change});assert.equal(result.status,404);assert.equal(result.body.averageFps,undefined);assert.match(result.body.message,/Недостаточно данных/);
   }
+});
+
+test('обычный FPS рассчитывается для настольной или ноутбучной карты без прямой записи', t => {
+  const { db, query } = fixture(t);
+  const gameId = 2;
+  const desktop = ensureHardware(db, 'gpu', 'GeForce test', 'Desktop');
+  const mobile = ensureHardware(db, 'gpu', 'GeForce test', 'Mobile');
+  const lower = ensureHardware(db, 'gpu', 'GeForce test lower', 'Desktop');
+  const upper = ensureHardware(db, 'gpu', 'Radeon test upper', 'Desktop');
+  const weak = ensureHardware(db, 'gpu', 'Radeon test weak', 'Desktop');
+  const strong = ensureHardware(db, 'gpu', 'Radeon test strong', 'Desktop');
+  const setScore = db.prepare('UPDATE graphics_cards SET g3d_mark=? WHERE id=?');
+  for (const [id, score] of [[desktop, 1500], [mobile, 1250], [lower, 1000], [upper, 2000], [weak, 500], [strong, 4000]]) {
+    setScore.run(score, id);
+  }
+  const source = version => sourceId(db, 'PCGameBenchmarks', 'https://example.com/data', 'CC BY 4.0', version, 'estimated');
+  const old = source('old');
+  const current = source('current');
+  const reference = { game_id: gameId, resolution_width: 1920, resolution_height: 1080, graphics_preset: 'high',
+    ray_tracing_mode: 'off', upscaling_mode: 'off', frame_generation_mode: 'off',
+    data_type: 'estimated', source_url: 'https://example.com/game', one_percent_low: 20 };
+  for (const [source_id, gpu_id, average_fps] of [[old, upper, 160], [current, lower, 40], [current, upper, 80]]) {
+    insertBenchmark(db, { ...reference, source_id, gpu_id, average_fps, external_key: String(gpu_id) });
+  }
+
+  const desktopResult = estimate(db, { ...query, gameId, gpuId: desktop });
+  assert.equal(desktopResult.status, 200);
+  const { body } = desktopResult;
+  assert.equal(body.resultType, 'estimated');
+  assert.equal(body.confidence, 'low');
+  assert.equal(body.method, 'gpu-index-estimate');
+  assert.equal(body.averageFps, 60);
+  assert.equal(body.onePercentLow, null);
+  assert.equal(body.conditions.gpu, 'GeForce test');
+  assert.equal(body.conditions.formFactor, 'Desktop');
+  assert.deepEqual(body.gpuAssessment.references.map(row => row.averageFps), [40, 80]);
+  assert.deepEqual(body.gpuAssessment.references.map(row => row.gpuId), [lower, upper]);
+  assert.equal(body.source.datasetVersion, 'current');
+
+  const laptopRequest = { ...query, gameId, gpuId: mobile };
+  const laptop = estimate(db, laptopRequest).body;
+  assert.equal(laptop.gpuAssessment.formFactor, 'Mobile');
+  assert.equal(laptop.gpuAssessment.score, 1250);
+  assert.equal(laptop.averageFps, 50);
+  assert.equal(estimate(db, { ...laptopRequest, resolution: '3840x2160', graphicsPreset: 'medium' }).body.averageFps, 25);
+  assert.equal(estimate(db, { ...laptopRequest, gpuId: weak }).body.averageFps, 20);
+  assert.equal(estimate(db, { ...laptopRequest, gpuId: strong }).body.averageFps, 160);
+  assert.equal(estimate(db, { ...laptopRequest, gameId: 1 }).status, 404);
+  for (const change of [{ os:'linux' }, { rayTracingMode:'on' }, { upscalingMode:'fsr quality' }, { gameVersion:'2.0' }]) {
+    assert.equal(estimate(db, { ...laptopRequest, ...change }).status, 404);
+  }
+
+  db.prepare('UPDATE games SET fps_cap=90 WHERE id=?').run(gameId);
+  assert.equal(estimate(db, { ...laptopRequest, gpuId: strong }).body.averageFps, 90);
+  const settings = graphicsSettings(db, gameId, mobile);
+  assert.deepEqual(settings.presets.map(preset => preset.value), ['low', 'medium', 'high', 'ultra']);
+  assert.equal(settings.defaultPreset, 'high');
+  insertBenchmark(db, { ...reference, source_id: current, gpu_id: desktop, average_fps: 67, external_key: 'exact' });
+  const exact = estimate(db, { ...query, gameId, gpuId: desktop }).body;
+  assert.equal(exact.method, 'dataset-estimate');
+  assert.equal(exact.averageFps, 65);
+  assert.equal(exact.gpuAssessment, undefined);
 });
 
 test('известный предел FPS игры ограничивает прогноз и отражён в объяснении',t=>{

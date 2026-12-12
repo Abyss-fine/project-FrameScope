@@ -11,6 +11,10 @@
     "db:init": "node --env-file-if-exists=.env scripts/init-db.js",
     "import": "node --env-file-if-exists=.env scripts/import.js",
     "import:offline": "node --env-file-if-exists=.env scripts/import.js --offline",
+    "library:update": "node scripts/update-library.js",
+    "cpu-catalog:update": "node scripts/update-cpu-catalog.js",
+    "pilot:gta": "node --env-file-if-exists=.env scripts/import-gta.js",
+    "pilot:gta:validate": "node --env-file-if-exists=.env scripts/validate-gta.js",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser.mjs"
   },

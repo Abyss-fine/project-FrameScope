@@ -1,0 +1,103 @@
+{
+  "source": {
+    "id": "notebookcheck-9800x3d-2024-v1",
+    "name": "Notebookcheck",
+    "url": "https://www.notebookcheck.net/AMD-Ryzen-7-9800X3D-desktop-CPU-review-No-chance-for-Intel-s-Arrow-Lake-against-AMD-s-new-gaming-CPU-with-3D-V-Cache-and-Zen-5-architecture.913732.0.html",
+    "publishedAt": "2024-11-06",
+    "checkedAt": "2026-12-12",
+    "rights": "Published numerical results; no open-data license declared",
+    "referenceGpu": "NVIDIA GeForce RTX 4090",
+    "scope": "CPU-limit gaming comparison. These are whole-system test results, not guaranteed CPU ceilings. RAM, drivers and platforms can differ between compared systems. Exact patch and individual run dates are not provided here."
+  },
+  "gamingScores": [
+    ["AMD Ryzen 7 9800X3D", 98.4],
+    ["AMD Ryzen 7 7800X3D", 94.4],
+    ["AMD Ryzen 9 7950X3D", 87.3],
+    ["Intel Core i9-14900K", 86.6],
+    ["AMD Ryzen 5 9600X", 83.3],
+    ["AMD Ryzen 9 7950X", 81.6],
+    ["AMD Ryzen 5 7600X", 80.2],
+    ["Intel Core i9-13900K", 80],
+    ["Intel Core i5-14600K", 75.9],
+    ["Intel Core i7-13700K", 74.1],
+    ["Intel Core i7-13700", 73.4],
+    ["Intel Core Ultra 9 285K", 70.2],
+    ["Intel Core Ultra 5 245K", 63.5],
+    ["Intel Core i7-12700", 63.1],
+    ["Intel Core i5-13400", 55.2],
+    ["Intel Core i5-12400F", 54.1]
+  ],
+  "games": [
+    {
+      "steamId": "1091500",
+      "title": "Cyberpunk 2077",
+      "settings": "1920x1080 Low Preset (FSR off), game listed as 2023 version; separate benchmark table for the reviewed 9800X3D system",
+      "scope": "low-preset-proxy",
+      "rows": [["AMD Ryzen 7 9800X3D", 251]]
+    },
+    {
+      "steamId": "552520",
+      "title": "Far Cry 5",
+      "settings": "1280x720 Low Preset AA:T; Performance comparison CPU limit",
+      "scope": "cpu-oriented-test",
+      "rows": [
+        ["AMD Ryzen 7 9800X3D", 375], ["AMD Ryzen 7 7800X3D", 344],
+        ["AMD Ryzen 9 7950X3D", 299], ["Intel Core i9-14900K", 280],
+        ["Intel Core i9-13900K", 270], ["AMD Ryzen 5 9600X", 263],
+        ["Intel Core i5-14600K", 255], ["Intel Core i7-13700K", 242],
+        ["AMD Ryzen 5 7600X", 241], ["AMD Ryzen 9 7950X", 238],
+        ["Intel Core i7-13700", 232], ["Intel Core Ultra 9 285K", 213],
+        ["Intel Core i7-12700", 204], ["Intel Core Ultra 5 245K", 204],
+        ["Intel Core i5-13400", 185], ["Intel Core i5-12400F", 173]
+      ]
+    },
+    {
+      "steamId": "397540",
+      "title": "Borderlands 3",
+      "settings": "1280x720 Very Low Overall Quality (DX11); Performance comparison CPU limit",
+      "scope": "cpu-oriented-test",
+      "rows": [
+        ["AMD Ryzen 7 9800X3D", 325], ["AMD Ryzen 7 7800X3D", 310],
+        ["AMD Ryzen 9 7950X3D", 308], ["Intel Core i9-14900K", 263],
+        ["Intel Core i9-13900K", 243], ["AMD Ryzen 9 7950X", 242],
+        ["Intel Core i5-14600K", 237], ["AMD Ryzen 5 7600X", 228],
+        ["AMD Ryzen 5 9600X", 228], ["Intel Core i7-13700", 222],
+        ["Intel Core i7-13700K", 222], ["Intel Core Ultra 9 285K", 196.6],
+        ["Intel Core i7-12700", 185.6], ["Intel Core Ultra 5 245K", 172.1],
+        ["Intel Core i5-13400", 169], ["Intel Core i5-12400F", 155]
+      ]
+    },
+    {
+      "steamId": "292030",
+      "title": "The Witcher 3: Wild Hunt",
+      "settings": "1024x768 Low Graphics & Postprocessing; legacy CPU-limit test, not a confirmed next-gen/Remastered patch",
+      "scope": "legacy-version-proxy",
+      "rows": [
+        ["AMD Ryzen 7 9800X3D", 882], ["AMD Ryzen 9 7950X3D", 864.7],
+        ["AMD Ryzen 7 7800X3D", 858.4], ["Intel Core i9-14900K", 829],
+        ["AMD Ryzen 9 7950X", 826], ["Intel Core i9-13900K", 794],
+        ["AMD Ryzen 5 9600X", 762], ["AMD Ryzen 5 7600X", 738],
+        ["Intel Core i7-13700K", 687.5], ["Intel Core i7-13700", 670.4],
+        ["Intel Core Ultra 9 285K", 663], ["Intel Core i5-14600K", 632],
+        ["Intel Core Ultra 5 245K", 536], ["Intel Core i7-12700", 522],
+        ["Intel Core i5-13400", 451.7], ["Intel Core i5-12400F", 414]
+      ]
+    },
+    {
+      "steamId": "271590",
+      "title": "Grand Theft Auto V Legacy",
+      "settings": "1024x768 Lowest Settings possible; legacy PC version, not Enhanced; results are near the engine limit",
+      "scope": "engine-limited-test",
+      "rows": [
+        ["AMD Ryzen 7 7800X3D", 188.5], ["AMD Ryzen 9 7950X", 188.2],
+        ["AMD Ryzen 5 9600X", 188.1], ["AMD Ryzen 9 7950X3D", 188],
+        ["AMD Ryzen 5 7600X", 187.9], ["Intel Core i9-14900K", 187.9],
+        ["Intel Core i9-13900K", 187.8], ["AMD Ryzen 7 9800X3D", 187.8],
+        ["Intel Core i7-13700", 187.7], ["Intel Core i5-14600K", 187.7],
+        ["Intel Core Ultra 5 245K", 187.7], ["Intel Core Ultra 9 285K", 187.7],
+        ["Intel Core i7-13700K", 187.6], ["Intel Core i7-12700", 187.1],
+        ["Intel Core i5-13400", 186.8], ["Intel Core i5-12400F", 186.4]
+      ]
+    }
+  ]
+}
