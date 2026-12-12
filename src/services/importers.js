@@ -104,8 +104,8 @@ export function importPcDataset(db, { gamesCsv, gpusCsv, license, version }) {
 export function importOpenGpu(db, document) {
   if (document?._license?.name !== 'CC-BY-4.0' || document?.metadata?.license?.id !== 'CC-BY-4.0') throw Error('Не подтверждена лицензия Open GPU Benchmarks');
   if (document.metadata.synthetic_data !== false || !Array.isArray(document.records) || !Array.isArray(document.games)) throw Error('Некорректный dashboard.json');
-  // Проверена схема 0.20. Изменение формата требует проверки адаптера, а не молчаливой догадки.
-  if (document.metadata.schema_version !== '0.20') throw Error('Неподдерживаемая схема Open GPU Benchmarks');
+  // В 0.22 поля одиночного запуска сохранены. Неизвестную схему не импортируем.
+  if (!['0.20', '0.22'].includes(document.metadata.schema_version)) throw Error('Неподдерживаемая схема Open GPU Benchmarks');
   const result = report('Open GPU Benchmarks');
   const version = `${document.metadata.commit || 'snapshot'}:${digest(JSON.stringify(document))}`;
   const resolutions = { '1080p': [1920,1080], '1440p': [2560,1440], '4K': [3840,2160] };
@@ -126,7 +126,8 @@ export function importOpenGpu(db, document) {
       const cpuName = text(row.cpu);
       const cpu = cpuName ? ensureHardware(db, 'cpu', cpuName) : null;
       const ram = Number.isInteger(row.memory_gb) && row.memory_gb > 0 ? row.memory_gb : null;
-      const knownGame = row.game_id === 'cyberpunk_2077' ? db.prepare("SELECT id FROM games WHERE identity_key='steam:1091500'").get()?.id : null;
+      const isCyberpunk = ['cyberpunk_2077', 'cyberpunk_2077_benchmark'].includes(row.game_id);
+      const knownGame = isCyberpunk ? db.prepare("SELECT id FROM games WHERE identity_key='steam:1091500'").get()?.id : null;
       const game = knownGame ?? gameId(db, { name: row.game, key: `open:${row.game_id}`, pageUrl: 'https://opengpubenchmarks.com/' });
       const gpu = ensureHardware(db, 'gpu', row.gpu_name, row.form_factor || 'Unknown');
       const preset = row.graphics_preset.toLowerCase();

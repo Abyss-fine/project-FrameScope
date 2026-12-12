@@ -22,7 +22,6 @@ const pagesDirectory = resolve('_site');
 const checkPages = existsSync(join(pagesDirectory, 'assets/js/data/pages-catalog.json'));
 const pagesPrefix = '/project-FrameScope';
 const pagesApp = express().use(pagesPrefix, express.static(pagesDirectory));
-let pagesApiRequests = 0;
 let delayEstimate=false;
 const server=createServer((request,response)=>{
   if (checkPages && request.url.startsWith(pagesPrefix + '/')) {
@@ -40,6 +39,8 @@ const artifacts=resolve('test-artifacts');await mkdir(artifacts,{recursive:true}
 const chrome=spawn(chromePath,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const errors=[];let socket,checks=0;
+let checkingStaticSite = false;
+const pagesRequests = [];
 const check=(message,value=true)=>{assert.ok(value,message);checks++;console.log('PASS '+message);};
 try {
   const debugUrl=await new Promise((resolve,reject)=>{
@@ -60,8 +61,7 @@ try {
       if(url.startsWith(base)&&status>=400&&!url.includes('/api/benchmarks/estimate')&&!url.includes('/api/games/'))errors.push(`${status}: ${url}`);
     }
     else if (message.method === 'Network.requestWillBeSent') {
-      const { request, documentURL } = message.params;
-      if (documentURL.startsWith(base + pagesPrefix) && new URL(request.url).pathname.includes('/api/')) pagesApiRequests++;
+      if (checkingStaticSite) pagesRequests.push(message.params.request.url);
     }
   });
   const call=(method,params={})=>new Promise((resolve,reject)=>{const current=++id;pending.set(current,{resolve,reject});socket.send(JSON.stringify({id:current,method,params}));});
@@ -76,14 +76,19 @@ try {
     await call('Input.insertText',{text});
     await waitFor(`document.querySelector('[name="${name}"]').getAttribute('aria-expanded')==='true'`);
   };
+  const chooseSuggestion=async(name,search,attribute,expected)=>{
+    await typeChoice(name,search);
+    const option = `Array.from(document.querySelectorAll('#${name}-suggestions [data-model-id]')).find(option => ${attribute} === ${JSON.stringify(expected)})`;
+    await waitFor(`Boolean(${option})`);
+    const id = await evaluate(`(() => {const option = ${option}; option.click(); return option.dataset.modelId;})()`);
+    await waitFor(`document.querySelector('[name="${name}"]').dataset.choiceId==='${id}'`);
+  };
   const selectChoice=async(name,id)=>{
     const table=name==='game'?'games':name==='gpu'?'graphics_cards':'processors';
     const item=db.prepare('SELECT * FROM '+table+' WHERE id=?').get(id);
-    await typeChoice(name,item.model??item.name);
-    await waitFor(`document.querySelector('#${name}-suggestions [data-model-id="${id}"]')`);
-    await evaluate(`document.querySelector('#${name}-suggestions [data-model-id="${id}"]').click()`);
-    await waitFor(`document.querySelector('[name="${name}"]').dataset.choiceId==='${id}'`);
+    await chooseSuggestion(name, item.model??item.name, 'option.dataset.modelId', String(id));
   };
+  const selectPublished = (name, title) => chooseSuggestion(name, title, 'option.firstElementChild.textContent', title);
   const change=async(name,value)=>evaluate(`(()=>{const field=document.querySelector('[name="${name}"]');field.value=${JSON.stringify(String(value))};field.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   const ready=()=>waitFor('!document.querySelector("[type=submit]").disabled');
   const setForm=async row=>{
@@ -340,12 +345,40 @@ try {
     const shot=await call('Page.captureScreenshot',{format:'png'});await writeFile(join(artifacts,'library-'+width+'.png'),Buffer.from(shot.data,'base64'));
   }
   if (checkPages) {
+    checkingStaticSite = true;
+    await call('Network.setBlockedURLs',{urls:[base+'/api/*']});
     const pages = pagesPrefix.slice(1);
-    await go(pages + '/index.html', 'document.querySelectorAll(".game-card").length === 6');
-    check('главная на Pages показывает игры и ссылку на запуск расчёта', await evaluate(`
-      document.querySelector('[data-pc-form] a').textContent === 'Как запустить FrameScope' &&
-      document.querySelector('[data-results]').hidden
+    await go(pages + '/index.html', 'document.querySelector(".pc-form") && document.querySelectorAll(".game-card").length === 6');
+    check('главная на Pages показывает форму, результаты и подборку игр', await evaluate(`
+      document.querySelectorAll('input[role="combobox"]').length === 3 &&
+      !document.querySelector('[data-pc-form] a') && !document.querySelector('[data-results]').hidden
     `));
+    await selectPublished('game', 'Control');
+    await selectPublished('cpu', 'AMD Ryzen 9 9950X3D');
+    await selectPublished('gpu', 'NVIDIA GeForce GTX 1650');
+    await ready();
+    await change('ram', 12);
+    await change('resolution', '2560x1440');
+    await change('preset', 'high');
+    await change('ramProfile', 'ddr4-2666');
+    await submit();
+    const qhdFps = await fps();
+    check('на Pages конфигурация из формы даёт прогноз по источнику', qhdFps > 0 && await evaluate(`
+      document.querySelector('.result-source').href.includes('pcgamebenchmarks.com') &&
+      document.querySelector('[data-result-message]').textContent.includes('DDR4-2666')
+    `));
+    await selectPublished('game', 'Cyberpunk 2077');
+    await ready();
+    await submit();
+    check('после смены игры на Pages берутся её данные', await fps() > 0 && await fps() !== qhdFps && await evaluate(`
+      document.querySelector('.result-source').href.includes('cyberpunk')
+    `));
+    await selectPublished('game', 'Control');
+    await ready();
+    await change('resolution', '3840x2160');
+    await submit();
+    check('возврат к первой игре и выбор 4K пересчитывают FPS на Pages', await fps() > 0 && await fps() < qhdFps);
+
     await go(pages + '/catalog.html', 'document.querySelectorAll(".game-card").length === 24');
     await evaluate('document.querySelector(".page-main > button").click()');
     await waitFor('document.querySelectorAll(".game-card").length === 48');
@@ -366,14 +399,29 @@ try {
     await evaluate('document.querySelector("[data-reset-filters]").click()');
     await waitFor('document.querySelectorAll(".game-card").length === 24');
     await evaluate('document.querySelector(\'.game-card a[href="game.html?id=hogwarts-legacy"]\').click()');
-    await waitFor('document.querySelector("[data-game-title]")?.textContent === "Hogwarts Legacy"');
-    check('карточка игры открывается на Pages с обложкой и инструкцией по расчёту FPS', await evaluate(`
+    await waitFor('document.querySelector("[data-game-title]")?.textContent === "Hogwarts Legacy" && document.querySelector(".pc-form")');
+    check('страница игры на Pages открывается с обложкой и формой для этой игры', await evaluate(`
       !document.querySelector('[data-game-content]').hidden &&
       document.querySelector('[data-game-image]').src.includes('steamstatic.com') &&
-      decodeURIComponent(document.querySelector('[data-pc-form] a').hash) === '#локальный-запуск' &&
-      !document.querySelector('.pc-form')
+      !document.querySelector('[name="game"]')
     `));
-    check('страницы на Pages обходятся без запросов к серверному API', pagesApiRequests === 0);
+    await selectPublished('cpu', 'AMD Ryzen 9 9900X');
+    await selectPublished('gpu', 'NVIDIA GeForce RTX 5090');
+    await ready();
+    await change('ram', 32);
+    await change('resolution', '1920x1080');
+    await change('preset', 'ultra');
+    await change('ramProfile', 'ddr5-4800');
+    await submit();
+    check('на странице игры Pages доступен расчёт по опорным тестам RAM', await fps() === 155);
+    await change('ramProfile', 'ddr5-6000');
+    await submit();
+    check('смена скорости RAM в форме Pages меняет результат', await fps() === 185);
+    check('страницы на Pages обходятся без запросов к серверному API', !pagesRequests.some(url => new URL(url).pathname.includes('/api/')));
+    check('браузер подгружает только нужные группы оценок', pagesRequests.some(url => url.includes('/forecast/games-')) &&
+      new Set(pagesRequests.filter(url => url.includes('/forecast/games-'))).size < 4);
+    checkingStaticSite = false;
+    await call('Network.setBlockedURLs',{urls:[]});
   }
   check('нет ошибок JavaScript и публичных ресурсов',errors.length===0);
   await writeFile(join(artifacts,'browser-report.json'),JSON.stringify({checks,passed:true,errors,measuredBenchmarkId:measured.id,modelBenchmarkId:model.id},null,2));

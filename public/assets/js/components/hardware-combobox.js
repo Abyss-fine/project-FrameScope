@@ -1,4 +1,4 @@
-import { apiRequest } from '../services/api.js';
+import { loadHardware } from '../services/api.js';
 import { createSearchCombobox } from './search-combobox.js';
 
 const formFactor=(value,kind)=>({
@@ -13,6 +13,6 @@ export function createHardwareCombobox({kind,label,onChange}){
     name:kind,label,onChange,allowManual:true,
     placeholder:kind==='cpu'?'Например, Ryzen 5 5600':'Например, RTX 4070',
     optionHint:item=>formFactor(item.form_factor,kind),
-    loadOptions:(query,signal)=>apiRequest('/hardware/'+(kind==='cpu'?'cpus':'gpus')+'?'+new URLSearchParams({search:query,limit:25}),{signal})
+    loadOptions:(query,signal)=>loadHardware(kind==='cpu'?'cpus':'gpus',{search:query,limit:25},signal)
   });
 }

@@ -99,7 +99,7 @@ function estimateFps(db, body, query, entities) {
     projection: indexed.projection, matchedRecords: indexed.assessment.references.length, gpuAssessment: indexed.assessment
   }));
   const messages = {
-    'missing-game-estimates': 'Недостаточно данных для прогноза. В базе нет опорных оценок FPS для этой игры. Они загружаются командой npm.cmd run import.',
+    'missing-game-estimates': 'Недостаточно данных для прогноза. В базе нет опорных оценок FPS для этой игры.',
     'missing-gpu-score': 'Недостаточно данных для прогноза. Для выбранной видеокарты нет индекса производительности и подходящего игрового замера.'
   };
   const message = messages[indexed?.unavailable] ?? 'Недостаточно данных даже для ориентировочного прогноза. Для выбранных игры, GPU или графических режимов нет подходящей основы.';

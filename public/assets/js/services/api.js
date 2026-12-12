@@ -4,12 +4,16 @@ export class ApiRequestError extends Error {
   constructor(message, status, data) { super(message); Object.assign(this, {status,data}); }
 }
 
-export const isPagesSite = globalThis.document?.documentElement.dataset.siteMode === 'pages';
+const site = globalThis.document?.documentElement.dataset;
+const isPagesSite = site?.siteMode === 'pages';
 let pagesCatalog;
+let pagesForecast;
 
 async function publishedCatalog(signal) {
   signal?.throwIfAborted();
-  pagesCatalog ??= fetch(new URL('../data/pages-catalog.json', import.meta.url), {
+  const url = new URL('../data/pages-catalog.json', import.meta.url);
+  if (site.pagesCatalog) url.searchParams.set('v', site.pagesCatalog);
+  pagesCatalog ??= fetch(url, {
     signal: AbortSignal.timeout(20000)
   }).then(response => {
     if (!response.ok) throw new Error('Каталог недоступен');
@@ -67,4 +71,51 @@ export async function loadGame(id) {
   const game = catalog.items.find(item => numericId === null ? item.slug === key : item.id === numericId);
   if (!game) throw new ApiRequestError('Игра не найдена.', 404);
   return completeGame(game, catalog.defaults);
+}
+
+export async function loadHardware(kind, { search = '', limit = 25 } = {}, signal) {
+  if (!isPagesSite) return apiRequest('/hardware/' + kind + '?' + new URLSearchParams({ search, limit }), { signal });
+
+  const catalog = await publishedCatalog(signal);
+  const tokens = normalizeName(search).split(' ').filter(Boolean);
+  const items = catalog.hardware[kind].filter(item => {
+    const model = normalizeName(item.model);
+    return tokens.every(token => model.includes(token));
+  }).slice(0, limit);
+  return { items };
+}
+
+async function runPagesForecast(signal, run) {
+  const catalog = await publishedCatalog(signal);
+  try {
+    pagesForecast ??= import(new URL('../forecast/' + catalog.forecast.engine, import.meta.url))
+      .then(({ createForecast }) => createForecast(catalog.forecast))
+      .catch(error => {
+        pagesForecast = undefined;
+        throw error;
+      });
+    return await run(await pagesForecast);
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error instanceof ApiRequestError) throw error;
+    if (error.status && error.code) {
+      throw new ApiRequestError(error.message, error.status, { code: error.code, ...error.details });
+    }
+    throw new ApiRequestError('Не удалось загрузить данные для расчёта. Попробуй ещё раз.', 0);
+  }
+}
+
+export function loadGraphicsSettings(gameId, gpuId, signal) {
+  if (isPagesSite) return runPagesForecast(signal, forecast => forecast.settings(gameId, gpuId, signal));
+  return apiRequest('/games/' + gameId + '/settings' + (gpuId ? '?gpuId=' + gpuId : ''), { signal });
+}
+
+export function requestEstimate(payload, signal) {
+  if (!isPagesSite) return apiRequest('/benchmarks/estimate', { method: 'POST', body: JSON.stringify(payload), signal });
+
+  return runPagesForecast(signal, async forecast => {
+    const { status, body } = await forecast.estimate(payload, signal);
+    if (status === 200) return body;
+    throw new ApiRequestError(body.message, status, body);
+  });
 }

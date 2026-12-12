@@ -166,6 +166,9 @@ test('JSON: сохраняет 1% Low, пропускает синтетику/�
     const first=importOpenGpu(db,data);assert.equal(first.inserted,1);assert.equal(first.skipped,2);
     assert.equal(importOpenGpu(db,data).duplicates,1);
     const saved=db.prepare('SELECT * FROM benchmarks').get();assert.equal(saved.one_percent_low,75);assert.equal(saved.data_type,'measured');assert.equal(saved.ray_tracing_mode,null);
+    const v022={...data,metadata:{...data.metadata,schema_version:'0.22'},records:[{...row,game_id:'cyberpunk_2077_benchmark',game:'Cyberpunk 2077 (built-in benchmark)'}]};
+    assert.equal(importOpenGpu(db,v022).inserted,1);
+    assert.equal(db.prepare('SELECT count(DISTINCT game_id) AS n FROM benchmarks').get().n,1);
     assert.throws(()=>importOpenGpu(db,{...data,metadata:{...data.metadata,schema_version:'unknown'}}),/схема/);
   }finally{db.close();}
 });

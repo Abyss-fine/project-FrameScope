@@ -1,4 +1,4 @@
-import { apiRequest, isPagesSite, loadGames, loadGame } from './services/api.js';
+import { requestEstimate, loadGames, loadGame } from './services/api.js';
 import { createHardwareCombobox } from './components/hardware-combobox.js';
 import { createSearchCombobox } from './components/search-combobox.js';
 import { createGraphicsControls } from './components/graphics-controls.js';
@@ -16,17 +16,6 @@ function addSelect(row,name,labelText,options,{required=true,placeholder='Выб
 }
 
 export async function mountPcForm(container,{fixedGame=null,selectedGame=null}={}){
-  if (isPagesSite) {
-    container.closest('.setup-panel').querySelector('.section-heading h2 + p').textContent =
-      'Для расчёта FPS запусти FrameScope на своём компьютере.';
-    const guide = document.createElement('a');
-    guide.className = 'text-link';
-    guide.href = 'https://github.com/Abyss-fine/project-FrameScope#локальный-запуск';
-    guide.textContent = 'Как запустить FrameScope';
-    container.replaceChildren(guide);
-    document.querySelector('[data-results]').hidden = true;
-    return;
-  }
   const gameIsFixed = fixedGame !== null;
   const form=document.createElement('form');form.className='pc-form';
   form.innerHTML=`<div class="row g-3 fields"></div><div data-graphics-controls></div>
@@ -73,7 +62,7 @@ export async function mountPcForm(container,{fixedGame=null,selectedGame=null}={
     if(selects.ramProfile.value)payload.ramProfile=selects.ramProfile.value;
     for(const kind of ['cpu','gpu']){const choice=hardware[kind].getValue();if(choice.id)payload[kind+'Id']=choice.id;else payload[kind+'Name']=choice.name;}
     try{
-      const result=await apiRequest('/benchmarks/estimate',{method:'POST',body:JSON.stringify(payload),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+      const result=await requestEstimate(payload,AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]));
       if(token===revision)showResult(result);
     }catch(error){
       if(token!==revision||error.name==='AbortError')return;

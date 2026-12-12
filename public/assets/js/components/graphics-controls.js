@@ -1,4 +1,4 @@
-import { apiRequest } from '../services/api.js';
+import { loadGraphicsSettings } from '../services/api.js';
 
 const qualityLabels={quality:'Quality',balanced:'Balanced',performance:'Performance','ultra-performance':'Ultra Performance'};
 const off={value:'off',label:'Выключено'};
@@ -49,7 +49,7 @@ export function createGraphicsControls({onChange}){
       if(!gameId){loading=false;onChange();return null;}
       loading=true;onChange();controller=new AbortController();
       try{
-        const data=await apiRequest('/games/'+gameId+'/settings'+(gpuId?'?gpuId='+gpuId:''),{signal:controller.signal});
+        const data=await loadGraphicsSettings(gameId,gpuId,controller.signal);
         if(token!==revision)return null;
         settings=data.analysis??{rayTracing:[off],upscaling:[{...off,modes:[]}],frameGeneration:[off]};
         populate(selects.rayTracingMode,settings.rayTracing,old.rayTracingMode);populate(selects.upscalingTechnology,settings.upscaling,old.upscalingTechnology);
