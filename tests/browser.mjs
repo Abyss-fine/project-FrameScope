@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
+import express from 'express';
 import { openDatabase } from '../src/db/database.js';
 import { createApp } from '../src/app.js';
 
@@ -17,8 +18,17 @@ const measured=db.prepare("SELECT * FROM benchmarks WHERE data_type='measured' A
 const model=db.prepare("SELECT * FROM benchmarks WHERE data_type='estimated' AND game_id=2 AND gpu_id=(SELECT id FROM graphics_cards WHERE model=?) ORDER BY id LIMIT 1").get('NVIDIA GeForce RTX 4070');
 assert.ok(measured&&model,'Сначала выполни npm run import.');
 const app=createApp(db);
+const pagesDirectory = resolve('_site');
+const checkPages = existsSync(join(pagesDirectory, 'assets/js/data/pages-catalog.json'));
+const pagesPrefix = '/project-FrameScope';
+const pagesApp = express().use(pagesPrefix, express.static(pagesDirectory));
+let pagesApiRequests = 0;
 let delayEstimate=false;
 const server=createServer((request,response)=>{
+  if (checkPages && request.url.startsWith(pagesPrefix + '/')) {
+    pagesApp(request, response);
+    return;
+  }
   // Для проверки устаревшего ответа задерживаем настоящий обработчик; данные по-прежнему из SQLite.
   if(delayEstimate&&request.url==='/api/benchmarks/estimate')setTimeout(()=>app(request,response),250);
   else app(request,response);
@@ -48,6 +58,10 @@ try {
     else if(message.method==='Network.responseReceived'){
       const {url,status}=message.params.response;
       if(url.startsWith(base)&&status>=400&&!url.includes('/api/benchmarks/estimate')&&!url.includes('/api/games/'))errors.push(`${status}: ${url}`);
+    }
+    else if (message.method === 'Network.requestWillBeSent') {
+      const { request, documentURL } = message.params;
+      if (documentURL.startsWith(base + pagesPrefix) && new URL(request.url).pathname.includes('/api/')) pagesApiRequests++;
     }
   });
   const call=(method,params={})=>new Promise((resolve,reject)=>{const current=++id;pending.set(current,{resolve,reject});socket.send(JSON.stringify({id:current,method,params}));});
@@ -324,6 +338,42 @@ try {
     await resize(width);await go('catalog.html','document.querySelectorAll(".game-card").length===24');
     await evaluate('Promise.all([...document.images].slice(0,6).map(image=>{image.loading="eager";return image.decode().catch(()=>{});}))');
     const shot=await call('Page.captureScreenshot',{format:'png'});await writeFile(join(artifacts,'library-'+width+'.png'),Buffer.from(shot.data,'base64'));
+  }
+  if (checkPages) {
+    const pages = pagesPrefix.slice(1);
+    await go(pages + '/index.html', 'document.querySelectorAll(".game-card").length === 6');
+    check('главная на Pages показывает игры и ссылку на запуск расчёта', await evaluate(`
+      document.querySelector('[data-pc-form] a').textContent === 'Как запустить FrameScope' &&
+      document.querySelector('[data-results]').hidden
+    `));
+    await go(pages + '/catalog.html', 'document.querySelectorAll(".game-card").length === 24');
+    await evaluate('document.querySelector(".page-main > button").click()');
+    await waitFor('document.querySelectorAll(".game-card").length === 48');
+    check('каталог Pages загружает следующую страницу');
+    await evaluate(`(() => {
+      const search = document.querySelector('#game-search');
+      search.value = 'GTA 5';
+      search.dispatchEvent(new Event('input'));
+    })()`);
+    await waitFor('document.querySelector(".card-title")?.textContent === "Grand Theft Auto V Legacy"');
+    await evaluate(`(() => {
+      const genre = document.querySelector('#genre-filter');
+      genre.value = 'Гонки';
+      genre.dispatchEvent(new Event('change'));
+    })()`);
+    await waitFor('!document.querySelector("[data-empty-catalog]").hidden');
+    check('поиск GTA 5 и фильтр жанра работают на Pages');
+    await evaluate('document.querySelector("[data-reset-filters]").click()');
+    await waitFor('document.querySelectorAll(".game-card").length === 24');
+    await evaluate('document.querySelector(\'.game-card a[href="game.html?id=hogwarts-legacy"]\').click()');
+    await waitFor('document.querySelector("[data-game-title]")?.textContent === "Hogwarts Legacy"');
+    check('карточка игры открывается на Pages с обложкой и инструкцией по расчёту FPS', await evaluate(`
+      !document.querySelector('[data-game-content]').hidden &&
+      document.querySelector('[data-game-image]').src.includes('steamstatic.com') &&
+      decodeURIComponent(document.querySelector('[data-pc-form] a').hash) === '#локальный-запуск' &&
+      !document.querySelector('.pc-form')
+    `));
+    check('страницы на Pages обходятся без запросов к серверному API', pagesApiRequests === 0);
   }
   check('нет ошибок JavaScript и публичных ресурсов',errors.length===0);
   await writeFile(join(artifacts,'browser-report.json'),JSON.stringify({checks,passed:true,errors,measuredBenchmarkId:measured.id,modelBenchmarkId:model.id},null,2));

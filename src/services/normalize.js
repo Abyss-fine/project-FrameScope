@@ -1,7 +1,5 @@
-export function normalizeName(value) {
-  return String(value).normalize('NFKC').toLowerCase().replace(/[™®]/g, '')
-    .replace(/[’‘']/g, '').replace(/\s+/g, ' ').trim();
-}
+import { normalizeName } from '../../public/assets/js/services/game-search.js';
+export { normalizeName };
 
 export function hardwareIdentity(name, kind, formFactor = '') {
   let model = normalizeName(name).replace(/^(nvidia|amd|intel)\s+/, '');

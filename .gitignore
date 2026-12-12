@@ -9,3 +9,4 @@ data/*.sqlite*
 data/raw/
 data/import-report.json
 test-artifacts/
+/_site/

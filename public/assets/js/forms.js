@@ -1,4 +1,4 @@
-import { apiRequest, loadGames, loadGame } from './services/api.js';
+import { apiRequest, isPagesSite, loadGames, loadGame } from './services/api.js';
 import { createHardwareCombobox } from './components/hardware-combobox.js';
 import { createSearchCombobox } from './components/search-combobox.js';
 import { createGraphicsControls } from './components/graphics-controls.js';
@@ -16,6 +16,17 @@ function addSelect(row,name,labelText,options,{required=true,placeholder='Выб
 }
 
 export async function mountPcForm(container,{fixedGame=null,selectedGame=null}={}){
+  if (isPagesSite) {
+    container.closest('.setup-panel').querySelector('.section-heading h2 + p').textContent =
+      'Для расчёта FPS запусти FrameScope на своём компьютере.';
+    const guide = document.createElement('a');
+    guide.className = 'text-link';
+    guide.href = 'https://github.com/Abyss-fine/project-FrameScope#локальный-запуск';
+    guide.textContent = 'Как запустить FrameScope';
+    container.replaceChildren(guide);
+    document.querySelector('[data-results]').hidden = true;
+    return;
+  }
   const gameIsFixed = fixedGame !== null;
   const form=document.createElement('form');form.className='pc-form';
   form.innerHTML=`<div class="row g-3 fields"></div><div data-graphics-controls></div>

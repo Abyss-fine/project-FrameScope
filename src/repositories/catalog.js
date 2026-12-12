@@ -1,14 +1,24 @@
 import { normalizeName } from '../services/normalize.js';
 import { curatedGpuKeys } from '../data/gpu-catalog.js';
+import { gameSearchTerm } from '../../public/assets/js/services/game-search.js';
+
+const placeholder = 'assets/images/city-library.svg';
+export const gameDefaults = {
+  genre: 'Жанр не указан',
+  description: 'Описание пока не добавлено. Открой страницу источника для информации об игре.',
+  released: null, releaseLabel: 'Проверенная дата релиза',
+  image: placeholder, imageFallback: placeholder, imageType: 'placeholder', imageSource: null,
+  curated: false, featured: false, developers: [], publishers: [], metadataCheckedAt: null, edition: null
+};
 
 export function gameDto(row) {
   const metadata = JSON.parse(row.catalog_metadata_json ?? '{}');
-  return { id: row.id, slug: row.slug, title: row.name, genre: row.genre ?? 'Жанр не указан',
-    description: row.description ?? 'Описание пока не добавлено. Открой страницу источника для информации об игре.',
-    released: row.release_date, releaseLabel: 'Проверенная дата релиза',
-    image: row.image_url ?? 'assets/images/city-library.svg', source: metadata.sourceUrl ?? row.page_url,
-    imageType: metadata.imageUrl ? 'store' : 'placeholder', imageSource: metadata.imageUrl ? metadata.sourceUrl : null,
-    imageFallback: 'assets/images/city-library.svg', curated: row.library_rank != null,
+  return { ...gameDefaults, id: row.id, slug: row.slug, title: row.name, genre: row.genre ?? gameDefaults.genre,
+    description: row.description ?? gameDefaults.description,
+    released: row.release_date,
+    image: row.image_url ?? placeholder, source: metadata.sourceUrl ?? row.page_url,
+    imageType: metadata.imageUrl ? 'store' : gameDefaults.imageType, imageSource: metadata.imageUrl ? metadata.sourceUrl : null,
+    curated: row.library_rank != null,
     developers: metadata.developers ?? [], publishers: metadata.publishers ?? [], metadataCheckedAt: metadata.checkedAt ?? null,
     edition: row.edition_note, number: String(row.id).padStart(2, '0'), featured: Boolean(row.featured) };
 }
@@ -25,7 +35,7 @@ export function getCatalog(db, { search = '', genre = '', featured = false, limi
   const params = [];
   if (search) {
     where.push('instr(normalize_name(name), ?) > 0');
-    params.push(normalizeName(search).replace(/^gta\s*(v|5)\b/, 'grand theft auto v'));
+    params.push(gameSearchTerm(search));
   }
   if (genre) { where.push('coalesce(genre, ?) = ?'); params.push('Жанр не указан', genre); }
   if (featured) where.push('featured=1');
